@@ -61,6 +61,8 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, logger *slog.Logge
 		writeError(w, r, logger, http.StatusConflict, "INVALID_STATE_TRANSITION", err.Error())
 	case errors.Is(err, domain.ErrIdempotencyConflict):
 		writeError(w, r, logger, http.StatusConflict, "IDEMPOTENCY_CONFLICT", err.Error())
+	case errors.Is(err, domain.ErrServiceUnavailable):
+		writeError(w, r, logger, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", err.Error())
 	default:
 		if logger != nil {
 			logger.ErrorContext(r.Context(), "unhandled error",

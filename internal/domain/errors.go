@@ -19,4 +19,6 @@ var (
 	ErrIdempotencyConflict = errors.New("idempotency key conflict")
 	// ErrInvalidInput indicates malformed or missing request parameters.
 	ErrInvalidInput = errors.New("invalid input")
+	// ErrServiceUnavailable indicates a required backing dependency (e.g. Redis) is unreachable.
+	ErrServiceUnavailable = errors.New("service temporarily unavailable")
 )

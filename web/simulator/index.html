@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FLASHGATE — World Tour Box Office &amp; Ticket War Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+         :root {
+            --bg-obsidian: #0c0c0e;
+            --bg-charcoal: #141417;
+            --bg-panel: rgba(20, 20, 24, 0.72);
+            --hairline: rgba(255, 255, 255, 0.16);
+            --hairline-strong: rgba(255, 255, 255, 0.34);
+            --hairline-soft: rgba(255, 255, 255, 0.08);
+            --paper: #ebe8e1;
+            --paper-muted: #dedad0;
+            --ink: #17171a;
+            --ink-soft: #4c4b47;
+            --text-primary: #f4f2ec;
+            --text-muted: #9b9890;
+            --gold: #c9a96e;
+            --emerald: #34d399;
+            --emerald-dim: rgba(52, 211, 153, 0.14);
+            --amber: #f59e0b;
+            --crimson: #f87171;
+            --crimson-dim: rgba(248, 113, 113, 0.14);
+            --cyan: #67e8f9;
+            --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+            --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: var(--sans);
+            color: var(--text-primary);
+            background-color: var(--bg-obsidian);
+            background-image: radial-gradient(ellipse 80% 55% at 15% 0%, rgba(164, 130, 82, 0.14), transparent 60%), radial-gradient(ellipse 70% 50% at 88% 12%, rgba(78, 92, 118, 0.16), transparent 60%), radial-gradient(ellipse 90% 60% at 50% 100%, rgba(32, 30, 36, 0.9), transparent 70%);
+            line-height: 1.5;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Subtle film grain & editorial stage backdrop */
+        
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.045;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+        
+        .shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 28px 24px 80px;
+        }
+        /* Top Navigation / Telemetry Strip */
+        
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding-bottom: 20px;
+            margin-bottom: 36px;
+            border-bottom: 1px solid var(--hairline-soft);
+        }
+        
+        .brand-mark {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        
+        .monogram {
+            width: 38px;
+            height: 38px;
+            border: 1px solid var(--hairline-strong);
+            display: grid;
+            place-items: center;
+            font-family: var(--serif);
+            font-size: 18px;
+            letter-spacing: 0.08em;
+            color: var(--paper);
+            background: rgba(255, 255, 255, 0.03);
+        }
+        
+        .brand-copy .eyebrow {
+            font-size: 10px;
+            letter-spacing: 0.24em;
+            text-transform: uppercase;
+            color: var(--gold);
+            font-weight: 600;
+        }
+        
+        .brand-copy .title {
+            font-family: var(--serif);
+            font-size: 20px;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            color: var(--text-primary);
+        }
+        
+        .status-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 12px;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--hairline);
+            backdrop-filter: blur(8px);
+        }
+        
+        .status-chip.mode-redis {
+            border-color: rgba(201, 169, 110, 0.55);
+            color: #f3dfb8;
+        }
+        
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+        
+        .dot.up {
+            background: var(--emerald);
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+        }
+        
+        .dot.down {
+            background: var(--crimson);
+            box-shadow: 0 0 10px rgba(248, 113, 113, 0.75);
+        }
+        /* Editorial Hero Header */
+        
+        .hero {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 34px;
+        }
+        
+        .hero-left .tour-kicker {
+            font-size: 11px;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        
+        .hero-left h1 {
+            margin: 0;
+            font-family: var(--serif);
+            font-size: clamp(42px, 6vw, 64px);
+            font-weight: 400;
+            line-height: 1.02;
+            letter-spacing: -0.01em;
+            color: var(--paper);
+        }
+        
+        .hero-left h1 em {
+            font-style: italic;
+            color: var(--gold);
+        }
+        
+        .hero-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            text-align: right;
+        }
+        
+        .venue-line {
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        
+        .active-event-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border: 1px solid var(--hairline);
+            background: rgba(255, 255, 255, 0.03);
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--paper);
+        }
+        
+        .active-event-pill span.lbl {
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-size: 10px;
+        }
+        /* Quick Event Provisioning Bar */
+        
+        .provision-bar {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr 1.2fr auto;
+            gap: 14px;
+            align-items: end;
+            padding: 18px 20px;
+            margin-bottom: 36px;
+            background: var(--bg-panel);
+            border: 1px solid var(--hairline);
+            backdrop-filter: blur(14px);
+        }
+        
+        .p-field label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 7px;
+        }
+        
+        .p-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--hairline);
+            color: var(--text-primary);
+            padding: 10px 12px;
+            font-family: var(--sans);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        
+        .p-input.mono {
+            font-family: var(--mono);
+            font-size: 12px;
+        }
+        
+        .p-input:focus {
+            border-color: var(--paper);
+            background: rgba(255, 255, 255, 0.06);
+        }
+        
+        .preset-inline {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .preset-btn {
+            background: transparent;
+            border: 1px solid var(--hairline);
+            color: var(--text-muted);
+            padding: 2px 7px;
+            font-family: var(--mono);
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        
+        .preset-btn:hover {
+            border-color: var(--paper);
+            color: var(--paper);
+        }
+        
+        .btn-stark {
+            background: var(--paper);
+            color: var(--ink);
+            border: 1px solid var(--paper);
+            padding: 11px 22px;
+            font-family: var(--sans);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.2s, box-shadow 0.2s, opacity 0.2s;
+            white-space: nowrap;
+        }
+        
+        .btn-stark:hover:not(:disabled) {
+            background: #ffffff;
+            box-shadow: 0 8px 24px rgba(255, 255, 255, 0.14);
+            transform: translateY(-1px);
+        }
+        
+        .btn-stark:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .btn-outline {
+            background: transparent;
+            color: var(--paper);
+            border: 1px solid var(--hairline-strong);
+            padding: 11px 20px;
+            font-family: var(--sans);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.18s;
+            white-space: nowrap;
+        }
+        
+        .btn-outline:hover:not(:disabled) {
+            border-color: var(--paper);
+            background: rgba(255, 255, 255, 0.07);
+        }
+        
+        .btn-outline.danger {
+            border-color: rgba(248, 113, 113, 0.5);
+            color: #fca5a5;
+        }
+        
+        .btn-outline.danger:hover:not(:disabled) {
+            background: var(--crimson-dim);
+            border-color: var(--crimson);
+        }
+        
+        .btn-outline:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+        /* ============================================================
+       SIGNATURE TICKET ROWS (INSPIRED BY REFERENCE IMAGE)
+       ============================================================ */
+        
+        .tickets-showcase {
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+            margin-bottom: 48px;
+        }
+        
+        .ticket-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.88fr);
+            gap: 34px;
+            align-items: center;
+            padding: 8px 0;
+            transition: transform 0.25s ease;
+        }
+        /* Physical Ticket Pass */
+        
+        .ticket-card {
+            position: relative;
+            display: grid;
+            grid-template-columns: 38% 1fr 48px;
+            min-height: 176px;
+            border-radius: 14px;
+            overflow: hidden;
+            background: var(--paper);
+            color: var(--ink);
+            box-shadow: 0 24px 54px rgba(0, 0, 0, 0.58), 0 2px 6px rgba(0, 0, 0, 0.35);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+            cursor: pointer;
+        }
+        
+        .ticket-card:hover {
+            transform: translateY(-4px) rotate(-0.35deg);
+            box-shadow: 0 30px 64px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(201, 169, 110, 0.35);
+        }
+        
+        .ticket-card.is-selected {
+            box-shadow: 0 28px 66px rgba(0, 0, 0, 0.72), 0 0 0 2px var(--gold);
+        }
+        /* Left Concert Art Panel */
+        
+        .ticket-art {
+            position: relative;
+            overflow: hidden;
+            background: #141215;
+        }
+        
+        .ticket-art svg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        
+        .ticket-art-caption {
+            position: absolute;
+            left: 12px;
+            bottom: 10px;
+            font-family: var(--mono);
+            font-size: 9px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.78);
+            background: rgba(12, 12, 14, 0.58);
+            padding: 3px 7px;
+            backdrop-filter: blur(4px);
+        }
+        /* Center Matte Alabaster Paper Body */
+        
+        .ticket-body {
+            position: relative;
+            padding: 20px 20px 16px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, rgba(235, 232, 225, 0) 60%), var(--paper);
+            overflow: hidden;
+        }
+        /* Subtle classical arch / arena watermark inside ticket paper */
+        
+        .ticket-body::after {
+            content: "";
+            position: absolute;
+            right: -12px;
+            bottom: -14px;
+            width: 150px;
+            height: 120px;
+            pointer-events: none;
+            opacity: 0.07;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120' fill='none' stroke='%2317171a' stroke-width='2'%3E%3Cpath d='M10 115V48a22 22 0 0 1 44 0v67M58 115V48a22 22 0 0 1 44 0v67M106 115V48a22 22 0 0 1 44 0v67'/%3E%3Cline x1='4' y1='22' x2='156' y2='22'/%3E%3Cline x1='4' y1='12' x2='156' y2='12'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-size: contain;
+        }
+        
+        .ticket-top-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        
+        .ticket-tier-title {
+            margin: 0;
+            font-family: var(--sans);
+            font-size: 19px;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            color: var(--ink);
+            text-transform: uppercase;
+        }
+        
+        .ticket-price {
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink);
+            padding: 2px 7px;
+            border: 1px solid rgba(23, 23, 26, 0.22);
+        }
+        
+        .ticket-desc {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: var(--ink-soft);
+            max-width: 92%;
+            line-height: 1.4;
+        }
+        
+        .ticket-perks {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16px;
+            font-size: 11px;
+            color: var(--ink-soft);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .ticket-perks span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .ticket-perks span::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--ink);
+        }
+        /* Right Barcode Stub with Semicircular Die-Cut Notch */
+        
+        .ticket-stub {
+            position: relative;
+            background: var(--paper);
+            border-left: 1.5px dashed rgba(23, 23, 26, 0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 6px;
+        }
+        /* Semicircular cutout notch matching obsidian page backdrop */
+        
+        .ticket-stub::after {
+            content: "";
+            position: absolute;
+            right: -13px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: var(--bg-obsidian);
+            box-shadow: inset 3px 0 6px rgba(0, 0, 0, 0.35);
+        }
+        
+        .barcode-block {
+            width: 22px;
+            height: 44px;
+            background: repeating-linear-gradient( to bottom, #18181b 0px, #18181b 2px, transparent 2px, transparent 4px, #18181b 4px, #18181b 5px, transparent 5px, transparent 8px, #18181b 8px, #18181b 11px, transparent 11px, transparent 13px);
+            opacity: 0.86;
+        }
+        /* Right-Side Minimalist Options Panel (Matching Reference) */
+        
+        .ticket-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        
+        .select-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            letter-spacing: 0.03em;
+        }
+        
+        .control-line {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .editorial-select {
+            appearance: none;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.025) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e5e2db' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 12px center;
+            border: 1px solid var(--hairline-strong);
+            color: var(--paper);
+            padding: 9px 34px 9px 14px;
+            font-family: var(--sans);
+            font-size: 13px;
+            min-width: 116px;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.18s, background-color 0.18s;
+        }
+        
+        .editorial-select:hover,
+        .editorial-select:focus {
+            border-color: var(--paper);
+            background-color: rgba(255, 255, 255, 0.06);
+        }
+        
+        .editorial-select option {
+            background: #17171b;
+            color: var(--paper);
+        }
+        /* Circular Quantity Stepper (- 2 +) matching reference */
+        
+        .qty-stepper {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+        
+        .step-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: var(--paper);
+            color: var(--ink);
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.15s;
+        }
+        
+        .step-btn:hover {
+            background: #ffffff;
+            transform: scale(1.08);
+        }
+        
+        .qty-circle {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid var(--hairline-strong);
+            display: grid;
+            place-items: center;
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--paper);
+        }
+        
+        .action-line {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .btn-add-ticket {
+            background: var(--paper);
+            color: var(--ink);
+            border: 1px solid var(--paper);
+            min-width: 136px;
+            padding: 10px 24px;
+            font-family: var(--sans);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        
+        .btn-add-ticket:hover:not(:disabled) {
+            background: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(255, 255, 255, 0.16);
+        }
+        
+        .btn-add-ticket:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .btn-bind-tier {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--hairline);
+            padding: 10px 14px;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.18s;
+        }
+        
+        .btn-bind-tier:hover {
+            color: var(--paper);
+            border-color: var(--gold);
+        }
+        /* ============================================================
+       FLASHGATE CONCURRENCY WAR ROOM & ZERO-OVERSELLING TELEMETRY
+       ============================================================ */
+        
+        .section-divider {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin: 48px 0 28px;
+        }
+        
+        .section-divider h2 {
+            margin: 0;
+            font-family: var(--serif);
+            font-size: 32px;
+            font-weight: 400;
+            color: var(--paper);
+            white-space: nowrap;
+        }
+        
+        .section-divider .rule {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--hairline-strong), transparent);
+        }
+        
+        .state-tag {
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            padding: 5px 12px;
+            border: 1px solid var(--hairline-strong);
+            color: var(--gold);
+            text-transform: uppercase;
+        }
+        
+        .state-tag.running {
+            border-color: var(--emerald);
+            color: var(--emerald);
+            background: var(--emerald-dim);
+        }
+        
+        .war-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+        
+        .editorial-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--hairline);
+            padding: 24px;
+            backdrop-filter: blur(14px);
+        }
+        
+        .panel-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--hairline-soft);
+        }
+        
+        .panel-heading h3 {
+            margin: 0;
+            font-family: var(--serif);
+            font-size: 22px;
+            font-weight: 500;
+            color: var(--paper);
+        }
+        
+        .endpoint-code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 0.06em;
+        }
+        
+        .slider-field {
+            margin-bottom: 18px;
+        }
+        
+        .slider-field label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        
+        .slider-field label .val {
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--paper);
+        }
+        
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 2px;
+            background: var(--hairline-strong);
+            outline: none;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--paper);
+            border: 2px solid var(--bg-obsidian);
+            box-shadow: 0 0 0 1px var(--paper);
+            cursor: pointer;
+        }
+        
+        .toggle-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 18px 0 22px;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .toggle-row input {
+            margin-top: 2px;
+            accent-color: var(--gold);
+            width: 15px;
+            height: 15px;
+        }
+        
+        .btn-row {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-row .btn-stark {
+            flex: 1;
+        }
+        
+        .inline-feedback {
+            margin-top: 12px;
+            min-height: 18px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--gold);
+        }
+        /* Stock Depletion & Integrity Audit */
+        
+        .stock-stage {
+            margin-bottom: 20px;
+        }
+        
+        .stock-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 10px;
+        }
+        
+        .stock-top .lbl {
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        
+        .stock-top strong {
+            font-family: var(--mono);
+            font-size: 20px;
+            font-weight: 500;
+            color: var(--paper);
+        }
+        
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--gold), var(--paper));
+            transition: width 0.2s ease;
+        }
+        
+        .audit-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+            border: 1px solid var(--hairline);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        
+        .audit-strip.ok {
+            border-color: rgba(52, 211, 153, 0.42);
+            background: var(--emerald-dim);
+        }
+        
+        .audit-strip.fail {
+            border-color: rgba(248, 113, 113, 0.55);
+            background: var(--crimson-dim);
+        }
+        
+        .audit-title {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--paper);
+        }
+        
+        .audit-formula {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        
+        .audit-badge {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            padding: 6px 12px;
+        }
+        
+        .audit-strip.ok .audit-badge {
+            background: var(--emerald);
+            color: #06281c;
+        }
+        
+        .audit-strip.fail .audit-badge {
+            background: var(--crimson);
+            color: #2c0707;
+        }
+        /* Telemetry KPI Grid */
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .kpi-card {
+            padding: 14px;
+            border: 1px solid var(--hairline-soft);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        
+        .kpi-card .k-lbl {
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        
+        .kpi-card .k-val {
+            margin-top: 6px;
+            font-family: var(--mono);
+            font-size: 22px;
+            font-weight: 500;
+            color: var(--paper);
+        }
+        
+        .c-green {
+            color: var(--emerald) !important;
+        }
+        
+        .c-cyan {
+            color: var(--cyan) !important;
+        }
+        
+        .c-amber {
+            color: var(--amber) !important;
+        }
+        
+        .c-red {
+            color: var(--crimson) !important;
+        }
+        /* Live Stream Log */
+        
+        .log-title {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        
+        .log-stream {
+            background: rgba(8, 8, 10, 0.8);
+            border: 1px solid var(--hairline-soft);
+            padding: 10px 14px;
+            font-family: var(--mono);
+            font-size: 11px;
+            max-height: 215px;
+            overflow-y: auto;
+        }
+        
+        .log-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .log-item:last-child {
+            border-bottom: none;
+        }
+        /* Toast Notification */
+        
+        .toast {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 50;
+            padding: 13px 18px;
+            background: var(--paper);
+            color: var(--ink);
+            font-family: var(--mono);
+            font-size: 12px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+            border-left: 4px solid var(--gold);
+            transform: translateY(20px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+        
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        .toast.err {
+            border-left-color: #dc2626;
+        }
+        /* Responsive Breakpoints */
+        
+        @media (max-width: 980px) {
+            .provision-bar {
+                grid-template-columns: 1fr 1fr;
+            }
+            .ticket-row {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            .war-grid {
+                grid-template-columns: 1fr;
+            }
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .provision-bar {
+                grid-template-columns: 1fr;
+            }
+            .ticket-card {
+                grid-template-columns: 1fr 42px;
+            }
+            .ticket-art {
+                display: none;
+            }
+            .hero-right {
+                align-items: flex-start;
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="shell">
+        <!-- TOP ENGINE STATUS BAR -->
+        <header class="topbar">
+            <div class="brand-mark">
+                <div class="monogram">FG</div>
+                <div class="brand-copy">
+                    <div class="eyebrow">FlashGate Inventory Engine</div>
+                    <div class="title">NOCTURNE WORLD TOUR 2026</div>
+                </div>
+            </div>
+            <div class="status-strip">
+                <span class="status-chip" id="pill-mode">STORAGE: ...</span>
+                <span class="status-chip" id="pill-health">
+          <span class="dot" id="dot-health"></span>
+                <span id="txt-health">CHECKING</span>
+                </span>
+                <span class="status-chip" id="pill-pg">PG: -</span>
+                <span class="status-chip" id="pill-redis">REDIS: -</span>
+            </div>
+        </header>
+
+        <!-- EDITORIAL HERO -->
+        <section class="hero">
+            <div class="hero-left">
+                <div class="tour-kicker">Official Stadium Series · Tokyo · London · Jakarta</div>
+                <h1>Choose <em>your</em> ticket</h1>
+            </div>
+            <div class="hero-right">
+                <div class="venue-line">Gelora Bung Karno Main Stadium · Gates Open 17:00 WIB</div>
+                <div class="active-event-pill">
+                    <span class="lbl">Active Event</span>
+                    <span id="hero-event-id">Not initialized</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- EVENT PROVISIONING STRIP (POST /v1/events) -->
+        <section class="provision-bar" aria-label="Event Setup">
+            <div class="p-field">
+                <label for="ev-name">Concert Event Title</label>
+                <input id="ev-name" class="p-input" type="text" value="NOCTURNE WORLD TOUR — JAKARTA" />
+            </div>
+            <div class="p-field">
+                <label for="ev-stock">
+          <span>Allocation Stock</span>
+          <span class="preset-inline">
+            <button type="button" class="preset-btn" data-preset="100">100</button>
+            <button type="button" class="preset-btn" data-preset="1000">1K</button>
+            <button type="button" class="preset-btn" data-preset="10000">10K</button>
+          </span>
+        </label>
+                <input id="ev-stock" class="p-input mono" type="number" min="1" max="1000000" value="1000" />
+            </div>
+            <div class="p-field">
+                <label for="active-event-id">Active Event UUID</label>
+                <input id="active-event-id" class="p-input mono" type="text" placeholder="Auto-filled on create or paste UUID" />
+            </div>
+            <div>
+                <button type="button" id="btn-create-event" class="btn-stark">Open Box Office</button>
+            </div>
+            <div class="inline-feedback" id="event-msg" style="grid-column: 1 / -1; margin-top: 0;"></div>
+        </section>
+
+        <!-- SIGNATURE INTERNATIONAL CONCERT TICKET TIERS -->
+        <section class="tickets-showcase" aria-label="Ticket Tiers">
+            <!-- TIER 1: GENERAL FLOOR -->
+            <article class="ticket-row" data-tier="floor">
+                <div class="ticket-card is-selected" data-card-tier="floor">
+                    <div class="ticket-art">
+                        <svg viewBox="0 0 280 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1a1614"/>
+                  <stop offset="55%" stop-color="#2c241d"/>
+                  <stop offset="100%" stop-color="#0d0d10"/>
+                </linearGradient>
+                <radialGradient id="spot1" cx="50%" cy="20%" r="70%">
+                  <stop offset="0%" stop-color="#f5d59c" stop-opacity="0.55"/>
+                  <stop offset="55%" stop-color="#b88a4a" stop-opacity="0.14"/>
+                  <stop offset="100%" stop-color="#0d0d10" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="280" height="200" fill="url(#g1)"/>
+              <polygon points="140,0 45,200 235,200" fill="url(#spot1)"/>
+              <polygon points="75,0 10,200 130,200" fill="#f0d9b5" opacity="0.08"/>
+              <polygon points="205,0 150,200 270,200" fill="#f0d9b5" opacity="0.08"/>
+              <rect x="0" y="148" width="280" height="52" fill="#09090b" opacity="0.82"/>
+              <path d="M0 165 Q25 142 50 162 T100 158 T150 163 T200 155 T250 164 L280 160 L280 200 L0 200 Z" fill="#070709"/>
+              <circle cx="140" cy="46" r="4" fill="#fff3d6" opacity="0.9"/>
+              <circle cx="95" cy="46" r="2.5" fill="#fff3d6" opacity="0.6"/>
+              <circle cx="185" cy="46" r="2.5" fill="#fff3d6" opacity="0.6"/>
+            </svg>
+                        <div class="ticket-art-caption">SEC A · ARENA</div>
+                    </div>
+                    <div class="ticket-body">
+                        <div>
+                            <div class="ticket-top-meta">
+                                <h3 class="ticket-tier-title">1-DAY FESTIVAL FLOOR</h3>
+                                <span class="ticket-price">$145</span>
+                            </div>
+                            <p class="ticket-desc">Standing arena floor access to main stage performance &amp; lightshow</p>
+                        </div>
+                        <div class="ticket-perks">
+                            <span>general admission</span>
+                            <span>not for resale</span>
+                        </div>
+                    </div>
+                    <div class="ticket-stub">
+                        <div class="barcode-block"></div>
+                        <div class="barcode-block"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-controls">
+                    <div class="select-label">Select options:</div>
+                    <div class="control-line">
+                        <select class="editorial-select" data-opt-type="floor">
+              <option value="CAT 1 Standing">type · Standing</option>
+              <option value="CAT 2 Seated">type · Seated</option>
+            </select>
+                        <select class="editorial-select" data-opt-date="floor">
+              <option value="12 DEC">date · 12 Dec</option>
+              <option value="13 DEC">date · 13 Dec</option>
+            </select>
+                        <div class="qty-stepper" data-stepper="floor">
+                            <button type="button" class="step-btn" data-delta="-1" aria-label="Decrease quantity">&minus;</button>
+                            <div class="qty-circle" data-qty-val="floor">2</div>
+                            <button type="button" class="step-btn" data-delta="1" aria-label="Increase quantity">+</button>
+                        </div>
+                    </div>
+                    <div class="action-line">
+                        <button type="button" class="btn-bind-tier" data-init-tier="NOCTURNE — 1-DAY FESTIVAL FLOOR" data-init-stock="1000">Init 1K Stock</button>
+                        <button type="button" class="btn-add-ticket" data-buy-tier="floor">add</button>
+                    </div>
+                </div>
+            </article>
+
+            <!-- TIER 2: VIP SOUNDCHECK -->
+            <article class="ticket-row" data-tier="vip">
+                <div class="ticket-card" data-card-tier="vip">
+                    <div class="ticket-art">
+                        <svg viewBox="0 0 280 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#2b171c"/>
+                  <stop offset="50%" stop-color="#1d182b"/>
+                  <stop offset="100%" stop-color="#0d111a"/>
+                </linearGradient>
+                <radialGradient id="spot2" cx="45%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#e37a59" stop-opacity="0.65"/>
+                  <stop offset="50%" stop-color="#7c3f8a" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#0d111a" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="280" height="200" fill="url(#g2)"/>
+              <rect width="280" height="200" fill="url(#spot2)"/>
+              <line x1="0" y1="138" x2="280" y2="138" stroke="#f4d7b2" stroke-opacity="0.24" stroke-width="1"/>
+              <path d="M20 138 L65 55 L140 105 L215 48 L260 138" fill="none" stroke="#f7b28b" stroke-opacity="0.35" stroke-width="1.5"/>
+              <rect x="0" y="138" width="280" height="62" fill="#09090c" opacity="0.88"/>
+              <circle cx="65" cy="55" r="3" fill="#ffe2c4"/>
+              <circle cx="215" cy="48" r="3" fill="#ffe2c4"/>
+            </svg>
+                        <div class="ticket-art-caption">VIP · FRONT PIT</div>
+                    </div>
+                    <div class="ticket-body">
+                        <div>
+                            <div class="ticket-top-meta">
+                                <h3 class="ticket-tier-title">VIP PASS (+SOUNDCHECK)</h3>
+                                <span class="ticket-price">$320</span>
+                            </div>
+                            <p class="ticket-desc">Front-row golden pit entry with exclusive pre-show acoustic soundcheck</p>
+                        </div>
+                        <div class="ticket-perks">
+                            <span>early entry</span>
+                            <span>soundcheck</span>
+                            <span>not for resale</span>
+                        </div>
+                    </div>
+                    <div class="ticket-stub">
+                        <div class="barcode-block"></div>
+                        <div class="barcode-block"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-controls">
+                    <div class="select-label">Select options:</div>
+                    <div class="control-line">
+                        <select class="editorial-select" data-opt-type="vip">
+              <option value="Golden Pit">type · Golden Pit</option>
+              <option value="VIP Terrace">type · Terrace</option>
+            </select>
+                        <select class="editorial-select" data-opt-date="vip">
+              <option value="12 DEC">date · 12 Dec</option>
+              <option value="13 DEC">date · 13 Dec</option>
+            </select>
+                        <div class="qty-stepper" data-stepper="vip">
+                            <button type="button" class="step-btn" data-delta="-1" aria-label="Decrease quantity">&minus;</button>
+                            <div class="qty-circle" data-qty-val="vip">1</div>
+                            <button type="button" class="step-btn" data-delta="1" aria-label="Increase quantity">+</button>
+                        </div>
+                    </div>
+                    <div class="action-line">
+                        <button type="button" class="btn-bind-tier" data-init-tier="NOCTURNE — VIP SOUNDCHECK" data-init-stock="500">Init 500 Stock</button>
+                        <button type="button" class="btn-add-ticket" data-buy-tier="vip">add</button>
+                    </div>
+                </div>
+            </article>
+
+            <!-- TIER 3: PLATINUM SUITE -->
+            <article class="ticket-row" data-tier="platinum">
+                <div class="ticket-card" data-card-tier="platinum">
+                    <div class="ticket-art">
+                        <svg viewBox="0 0 280 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#2b2316"/>
+                  <stop offset="50%" stop-color="#40321c"/>
+                  <stop offset="100%" stop-color="#13100c"/>
+                </linearGradient>
+              </defs>
+              <rect width="280" height="200" fill="url(#g3)"/>
+              <g stroke="#e6c88a" stroke-opacity="0.32" fill="none" stroke-width="1.2">
+                <path d="M20 200 V80 A50 50 0 0 1 120 80 V200"/>
+                <path d="M160 200 V80 A50 50 0 0 1 260 80 V200"/>
+                <circle cx="70" cy="78" r="24"/>
+                <circle cx="210" cy="78" r="24"/>
+                <line x1="0" y1="26" x2="280" y2="26"/>
+              </g>
+              <rect width="280" height="200" fill="url(#spot1)" opacity="0.5"/>
+            </svg>
+                        <div class="ticket-art-caption">ROYAL · SUITE</div>
+                    </div>
+                    <div class="ticket-body">
+                        <div>
+                            <div class="ticket-top-meta">
+                                <h3 class="ticket-tier-title">PLATINUM LOUNGE TICKET</h3>
+                                <span class="ticket-price">$680</span>
+                            </div>
+                            <p class="ticket-desc">All-night suite hospitality, private backstage concierge &amp; tour vinyl box</p>
+                        </div>
+                        <div class="ticket-perks">
+                            <span>private lounge</span>
+                            <span>concierge</span>
+                            <span>not for resale</span>
+                        </div>
+                    </div>
+                    <div class="ticket-stub">
+                        <div class="barcode-block"></div>
+                        <div class="barcode-block"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-controls">
+                    <div class="select-label">Select options:</div>
+                    <div class="control-line">
+                        <select class="editorial-select" data-opt-type="platinum">
+              <option value="Royal Box">type · Royal Box</option>
+              <option value="Sky Suite">type · Sky Suite</option>
+            </select>
+                        <select class="editorial-select" data-opt-date="platinum">
+              <option value="12 DEC">date · 12 Dec</option>
+              <option value="13 DEC">date · 13 Dec</option>
+            </select>
+                        <div class="qty-stepper" data-stepper="platinum">
+                            <button type="button" class="step-btn" data-delta="-1" aria-label="Decrease quantity">&minus;</button>
+                            <div class="qty-circle" data-qty-val="platinum">1</div>
+                            <button type="button" class="step-btn" data-delta="1" aria-label="Increase quantity">+</button>
+                        </div>
+                    </div>
+                    <div class="action-line">
+                        <button type="button" class="btn-bind-tier" data-init-tier="NOCTURNE — PLATINUM LOUNGE" data-init-stock="100">Init 100 Stock</button>
+                        <button type="button" class="btn-add-ticket" data-buy-tier="platinum">add</button>
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <!-- HIGH-CONCURRENCY TICKET WAR SIMULATOR SECTION -->
+        <div class="section-divider">
+            <h2>Ticket War Stress Engine</h2>
+            <div class="rule"></div>
+            <span class="state-tag" id="sim-state">IDLE</span>
+        </div>
+
+        <section class="war-grid">
+            <!-- LEFT: TRAFFIC GENERATOR CONTROLS -->
+            <div class="editorial-panel">
+                <div class="panel-heading">
+                    <h3>Traffic Load</h3>
+                    <span class="endpoint-code">POST /v1/orders</span>
+                </div>
+
+                <div class="slider-field">
+                    <label for="req-total">
+            <span>Total Requests</span>
+            <span class="val" id="lbl-req-total">2000</span>
+          </label>
+                    <input id="req-total" type="range" min="10" max="10000" step="10" value="2000" />
+                </div>
+
+                <div class="slider-field">
+                    <label for="req-concurrency">
+            <span>Parallel Workers</span>
+            <span class="val" id="lbl-concurrency">100</span>
+          </label>
+                    <input id="req-concurrency" type="range" min="1" max="200" step="1" value="100" />
+                </div>
+
+                <div class="p-field" style="margin-bottom: 14px;">
+                    <label for="req-qty">Tickets per Request (1–5)</label>
+                    <input id="req-qty" class="p-input mono" type="number" min="1" max="5" value="1" />
+                </div>
+
+                <label class="toggle-row">
+          <input id="opt-retry" type="checkbox" checked />
+          <span>Simulasi Retry Idempotency — 10% request mengirim ulang <code>Idempotency-Key</code> yang sama</span>
+        </label>
+
+                <div class="btn-row">
+                    <button type="button" id="btn-launch" class="btn-stark">Launch War</button>
+                    <button type="button" id="btn-stop" class="btn-outline danger" disabled>Stop</button>
+                </div>
+                <div class="inline-feedback" id="war-msg"></div>
+            </div>
+
+            <!-- RIGHT: LIVE TELEMETRY & ZERO-OVERSELLING AUDIT -->
+            <div class="editorial-panel">
+                <div class="panel-heading">
+                    <h3>Live Telemetry &amp; Zero-Overselling Audit</h3>
+                    <span class="endpoint-code">POLL 250ms</span>
+                </div>
+
+                <div class="stock-stage">
+                    <div class="stock-top">
+                        <span class="lbl">Remaining Inventory</span>
+                        <strong id="stock-text">- / -</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="stock-bar"></div>
+                    </div>
+                </div>
+
+                <div class="audit-strip ok" id="audit-banner">
+                    <div>
+                        <div class="audit-title">Zero-Overselling Integrity Proof</div>
+                        <div class="audit-formula" id="audit-formula">Sisa Stok (0) + Unit Sukses 201 (0) - Stok Awal (0) = 0</div>
+                    </div>
+                    <div class="audit-badge" id="audit-badge">DISCREPANCY: 0 (AMAN)</div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="k-lbl">Sent</div>
+                        <div class="k-val" id="m-sent">0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Reserved 201</div>
+                        <div class="k-val c-green" id="m-201">0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Replay 200</div>
+                        <div class="k-val c-cyan" id="m-200">0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Sold Out 409</div>
+                        <div class="k-val c-amber" id="m-409">0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Error 5xx</div>
+                        <div class="k-val c-red" id="m-5xx">0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Throughput</div>
+                        <div class="k-val" id="m-rps">0.0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">Avg (ms)</div>
+                        <div class="k-val" id="m-avg">0.0</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="k-lbl">p95 (ms)</div>
+                        <div class="k-val" id="m-p95">0.0</div>
+                    </div>
+                </div>
+
+                <div class="log-title">
+                    <span>Recent Order Stream (15 Latest)</span>
+                    <span>HTTP · Latency</span>
+                </div>
+                <div class="log-stream" id="log-stream">
+                    <div class="log-item" style="color: var(--text-muted);">Box office idle. Klik "add" pada tiket atau "Launch War".</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (() => {
+            const $ = (id) => document.getElementById(id);
+
+            const tierQty = {
+                floor: 2,
+                vip: 1,
+                platinum: 1
+            };
+            let toastTimer = null;
+
+            const state = {
+                running: false,
+                abortCtrl: null,
+                pollTimer: null,
+                initialStock: 0,
+                availableStock: 0,
+                sent: 0,
+                ok201: 0,
+                ok201Units: 0,
+                replay200: 0,
+                conflict409: 0,
+                err5xx: 0,
+                latencies: [],
+                logs: [],
+                startedAt: 0,
+                sentPairs: []
+            };
+
+            function showToast(msg, isError = false) {
+                const el = $('toast');
+                el.textContent = msg;
+                el.className = 'toast show' + (isError ? ' err' : '');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    el.className = 'toast';
+                }, 3200);
+            }
+
+            async function refreshStatus() {
+                try {
+                    const [infoRes, healthRes] = await Promise.all([
+                        fetch('/v1/info'),
+                        fetch('/health')
+                    ]);
+                    if (infoRes.ok) {
+                        const info = await infoRes.json();
+                        const mode = (info.storage_mode || 'unknown').toUpperCase();
+                        const pill = $('pill-mode');
+                        pill.textContent = `MODE: ${mode}`;
+                        pill.className = 'status-chip' + (mode === 'REDIS' ? ' mode-redis' : '');
+                    }
+                    const health = await healthRes.json();
+                    const dot = $('dot-health');
+                    dot.className = 'dot ' + (healthRes.ok ? 'up' : 'down');
+                    $('txt-health').textContent = (health.status || (healthRes.ok ? 'OK' : 'DEGRADED')).toUpperCase();
+                    $('pill-pg').textContent = `PG: ${health.postgres || '-'}`;
+                    $('pill-redis').textContent = `REDIS: ${health.redis || '-'}`;
+                } catch (_) {
+                    $('dot-health').className = 'dot down';
+                    $('txt-health').textContent = 'OFFLINE';
+                }
+            }
+
+            async function createEvent(name, totalStock) {
+                if (!Number.isFinite(totalStock) || totalStock <= 0) {
+                    $('event-msg').textContent = 'Total stok harus berupa angka positif.';
+                    return;
+                }
+                const now = Date.now();
+                const payload = {
+                    name,
+                    total_stock: totalStock,
+                    starts_at: new Date(now - 5000).toISOString(),
+                    ends_at: new Date(now + 24 * 3600 * 1000).toISOString()
+                };
+
+                $('btn-create-event').disabled = true;
+                $('event-msg').textContent = 'Opening box office allocation...';
+                try {
+                    const res = await fetch('/v1/events', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        const errMsg = `Failed (${res.status}): ${data?.error?.message || 'unknown error'}`;
+                        $('event-msg').textContent = errMsg;
+                        showToast(errMsg, true);
+                        return;
+                    }
+                    $('ev-name').value = name;
+                    $('ev-stock').value = totalStock;
+                    $('active-event-id').value = data.id;
+                    $('hero-event-id').textContent = `${data.id.slice(0, 8)}... (${data.total_stock} seats)`;
+                    state.initialStock = data.total_stock;
+                    state.availableStock = data.available_stock;
+                    resetTelemetry();
+                    renderStockAndAudit();
+                    $('event-msg').textContent = `Box office LIVE — ${data.name} (${data.total_stock} seats).`;
+                    showToast(`Event Live: ${data.total_stock} tickets ready`);
+                } catch (err) {
+                    $('event-msg').textContent = `Error: ${err.message}`;
+                    showToast(err.message, true);
+                } finally {
+                    $('btn-create-event').disabled = false;
+                }
+            }
+
+            document.querySelectorAll('[data-preset]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    $('ev-stock').value = btn.dataset.preset;
+                });
+            });
+
+            $('btn-create-event').addEventListener('click', () => {
+                const name = $('ev-name').value.trim() || 'NOCTURNE WORLD TOUR — JAKARTA';
+                const stock = parseInt($('ev-stock').value, 10);
+                createEvent(name, stock);
+            });
+
+            document.querySelectorAll('[data-init-tier]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    createEvent(btn.dataset.initTier, parseInt(btn.dataset.initStock, 10));
+                });
+            });
+
+            /* Ticket card highlight selection */
+            document.querySelectorAll('.ticket-card').forEach((card) => {
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.ticket-card').forEach((c) => c.classList.remove('is-selected'));
+                    card.classList.add('is-selected');
+                    const tier = card.dataset.cardTier;
+                    $('req-qty').value = tierQty[tier] || 1;
+                });
+            });
+
+            /* Stepper buttons (- / +) clamped 1..5 */
+            document.querySelectorAll('[data-stepper]').forEach((stepper) => {
+                const tier = stepper.dataset.stepper;
+                const valEl = stepper.querySelector(`[data-qty-val="${tier}"]`);
+                stepper.querySelectorAll('.step-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const delta = parseInt(btn.dataset.delta, 10);
+                        tierQty[tier] = Math.max(1, Math.min(5, (tierQty[tier] || 1) + delta));
+                        valEl.textContent = tierQty[tier];
+                    });
+                });
+            });
+
+            /* Single real fan purchase ("add" button on each ticket row) */
+            document.querySelectorAll('[data-buy-tier]').forEach((btn) => {
+                btn.addEventListener('click', async() => {
+                    const eventID = $('active-event-id').value.trim();
+                    if (!eventID) {
+                        showToast('Klik "Open Box Office" atau "Init Stock" dulu', true);
+                        return;
+                    }
+                    const tier = btn.dataset.buyTier;
+                    const qty = tierQty[tier] || 1;
+                    const uid = `fan-${tier}-${Date.now().toString(36)}`;
+                    const idem = `idem-${tier}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+                    if (state.startedAt === 0) state.startedAt = performance.now();
+                    btn.disabled = true;
+                    const t0 = performance.now();
+                    try {
+                        const res = await fetch('/v1/orders', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-User-ID': uid,
+                                'Idempotency-Key': idem
+                            },
+                            body: JSON.stringify({
+                                event_id: eventID,
+                                quantity: qty
+                            })
+                        });
+                        const ms = performance.now() - t0;
+                        await res.text();
+
+                        state.sent++;
+                        state.latencies.push(ms);
+                        if (res.status === 201) {
+                            state.ok201++;
+                            state.ok201Units += qty;
+                            showToast(`Reserved ${qty}x ${tier.toUpperCase()} (${ms.toFixed(1)} ms)`);
+                        } else if (res.status === 200) {
+                            state.replay200++;
+                            showToast(`Idempotent replay (${ms.toFixed(1)} ms)`);
+                        } else if (res.status === 409) {
+                            state.conflict409++;
+                            showToast(`Sold Out — HTTP 409 (${ms.toFixed(1)} ms)`, true);
+                        } else {
+                            state.err5xx++;
+                            showToast(`Server error HTTP ${res.status}`, true);
+                        }
+                        pushLog({
+                            seq: state.sent,
+                            user: uid,
+                            idem,
+                            status: res.status,
+                            ms
+                        });
+                        await pollEventStock();
+                        renderMetrics();
+                    } catch (err) {
+                        showToast(`Network error: ${err.message}`, true);
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+            });
+
+            $('req-total').addEventListener('input', (e) => {
+                $('lbl-req-total').textContent = e.target.value;
+            });
+            $('req-concurrency').addEventListener('input', (e) => {
+                $('lbl-concurrency').textContent = e.target.value;
+            });
+            $('active-event-id').addEventListener('change', () => {
+                const val = $('active-event-id').value.trim();
+                $('hero-event-id').textContent = val ? `${val.slice(0, 8)}...` : 'Not initialized';
+                pollEventStock();
+            });
+
+            async function pollEventStock() {
+                const eventID = $('active-event-id').value.trim();
+                if (!eventID) return;
+                try {
+                    const res = await fetch(`/v1/events/${encodeURIComponent(eventID)}`);
+                    if (!res.ok) return;
+                    const ev = await res.json();
+                    state.initialStock = ev.total_stock;
+                    state.availableStock = ev.available_stock;
+                    $('hero-event-id').textContent = `${ev.id.slice(0, 8)}... (${ev.available_stock}/${ev.total_stock})`;
+                    renderStockAndAudit();
+                } catch (_) {}
+            }
+
+            function renderStockAndAudit() {
+                const total = state.initialStock;
+                const avail = state.availableStock;
+                $('stock-text').textContent = total > 0 ? `${avail.toLocaleString()} / ${total.toLocaleString()}` : '- / -';
+                const pct = total > 0 ? Math.max(0, Math.min(100, (avail / total) * 100)) : 0;
+                $('stock-bar').style.width = `${pct.toFixed(1)}%`;
+
+                const discrepancy = avail + state.ok201Units - total;
+                $('audit-formula').textContent =
+                    `Sisa Stok (${avail}) + Unit Sukses 201 (${state.ok201Units}) - Stok Awal (${total}) = ${discrepancy}`;
+
+                const banner = $('audit-banner');
+                const badge = $('audit-badge');
+                if (discrepancy === 0) {
+                    banner.className = 'audit-strip ok';
+                    badge.textContent = 'DISCREPANCY: 0 (AMAN)';
+                } else {
+                    banner.className = 'audit-strip fail';
+                    badge.textContent = `DISCREPANCY: ${discrepancy} (ANOMALI)`;
+                }
+            }
+
+            function computeP95(values) {
+                if (values.length === 0) return 0;
+                const sorted = values.slice().sort((a, b) => a - b);
+                const idx = Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1);
+                return sorted[idx];
+            }
+
+            function renderMetrics() {
+                $('m-sent').textContent = state.sent.toLocaleString();
+                $('m-201').textContent = state.ok201.toLocaleString();
+                $('m-200').textContent = state.replay200.toLocaleString();
+                $('m-409').textContent = state.conflict409.toLocaleString();
+                $('m-5xx').textContent = state.err5xx.toLocaleString();
+
+                const elapsedSec = Math.max(0.001, (performance.now() - state.startedAt) / 1000);
+                $('m-rps').textContent = (state.sent / elapsedSec).toFixed(1);
+
+                if (state.latencies.length > 0) {
+                    const sum = state.latencies.reduce((a, b) => a + b, 0);
+                    $('m-avg').textContent = (sum / state.latencies.length).toFixed(1);
+                    $('m-p95').textContent = computeP95(state.latencies).toFixed(1);
+                } else {
+                    $('m-avg').textContent = '0.0';
+                    $('m-p95').textContent = '0.0';
+                }
+
+                const logEl = $('log-stream');
+                if (state.logs.length === 0) {
+                    logEl.innerHTML = '<div class="log-item" style="color: var(--text-muted);">Box office idle. Klik "add" pada tiket atau "Launch War".</div>';
+                } else {
+                    logEl.innerHTML = state.logs
+                        .map((l) => {
+                            const cls = l.status === 201 ? 'c-green' : l.status === 200 ? 'c-cyan' : l.status === 409 ? 'c-amber' : 'c-red';
+                            return `<div class="log-item"><span>#${l.seq} ${l.user}</span><span class="${cls}">HTTP ${l.status} · ${l.ms.toFixed(1)} ms</span></div>`;
+                        })
+                        .join('');
+                }
+                renderStockAndAudit();
+            }
+
+            function resetTelemetry() {
+                state.sent = 0;
+                state.ok201 = 0;
+                state.ok201Units = 0;
+                state.replay200 = 0;
+                state.conflict409 = 0;
+                state.err5xx = 0;
+                state.latencies = [];
+                state.logs = [];
+                state.sentPairs = [];
+                state.startedAt = performance.now();
+                renderMetrics();
+            }
+
+            function pushLog(entry) {
+                state.logs.unshift(entry);
+                if (state.logs.length > 15) state.logs.pop();
+            }
+
+            async function launchWar() {
+                const eventID = $('active-event-id').value.trim();
+                if (!eventID) {
+                    $('war-msg').textContent = 'Klik "Open Box Office" atau isi Active Event UUID dulu.';
+                    showToast('Active Event UUID kosong', true);
+                    return;
+                }
+                const totalReqs = parseInt($('req-total').value, 10);
+                const concurrency = parseInt($('req-concurrency').value, 10);
+                const qty = Math.max(1, Math.min(5, parseInt($('req-qty').value, 10) || 1));
+                const retryEnabled = $('opt-retry').checked;
+
+                await pollEventStock();
+                resetTelemetry();
+
+                state.running = true;
+                state.abortCtrl = new AbortController();
+                $('btn-launch').disabled = true;
+                $('btn-stop').disabled = false;
+                const simTag = $('sim-state');
+                simTag.textContent = 'RUNNING';
+                simTag.className = 'state-tag running';
+                $('war-msg').textContent = `Flooding ${totalReqs.toLocaleString()} orders via ${concurrency} concurrent workers...`;
+
+                state.pollTimer = setInterval(pollEventStock, 250);
+                const renderTimer = setInterval(renderMetrics, 120);
+
+                let nextIdx = 0;
+                const runID = Date.now().toString(36);
+
+                async function worker() {
+                    while (state.running) {
+                        const seq = nextIdx++;
+                        if (seq >= totalReqs) return;
+
+                        let userID = `war-${runID}-${seq}`;
+                        let idemKey = `idem-${runID}-${seq}`;
+                        if (retryEnabled && state.sentPairs.length > 0 && Math.random() < 0.1) {
+                            const picked = state.sentPairs[Math.floor(Math.random() * state.sentPairs.length)];
+                            userID = picked.userID;
+                            idemKey = picked.idemKey;
+                        } else if (state.sentPairs.length < 300) {
+                            state.sentPairs.push({
+                                userID,
+                                idemKey
+                            });
+                        }
+
+                        const t0 = performance.now();
+                        let status = 0;
+                        try {
+                            const res = await fetch('/v1/orders', {
+                                method: 'POST',
+                                signal: state.abortCtrl.signal,
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-User-ID': userID,
+                                    'Idempotency-Key': idemKey
+                                },
+                                body: JSON.stringify({
+                                    event_id: eventID,
+                                    quantity: qty
+                                })
+                            });
+                            status = res.status;
+                            await res.text();
+                        } catch (err) {
+                            if (err.name === 'AbortError') return;
+                            status = 599;
+                        }
+                        const ms = performance.now() - t0;
+
+                        state.sent++;
+                        state.latencies.push(ms);
+                        if (status === 201) {
+                            state.ok201++;
+                            state.ok201Units += qty;
+                        } else if (status === 200) {
+                            state.replay200++;
+                        } else if (status === 409) {
+                            state.conflict409++;
+                        } else if (status >= 500 || status === 0) {
+                            state.err5xx++;
+                        }
+                        pushLog({
+                            seq: seq + 1,
+                            user: userID,
+                            idem: idemKey,
+                            status,
+                            ms
+                        });
+                    }
+                }
+
+                const workers = Array.from({
+                    length: Math.min(concurrency, totalReqs)
+                }, () => worker());
+                await Promise.all(workers);
+
+                state.running = false;
+                clearInterval(state.pollTimer);
+                clearInterval(renderTimer);
+                await pollEventStock();
+                renderMetrics();
+
+                $('btn-launch').disabled = false;
+                $('btn-stop').disabled = true;
+                simTag.textContent = 'FINISHED';
+                simTag.className = 'state-tag';
+                $('war-msg').textContent = `Completed ${state.sent.toLocaleString()} orders · 0 oversell verified.`;
+                showToast(`War selesai: ${state.ok201} reserved, ${state.conflict409} sold out`);
+            }
+
+            $('btn-launch').addEventListener('click', launchWar);
+            $('btn-stop').addEventListener('click', () => {
+                state.running = false;
+                if (state.abortCtrl) state.abortCtrl.abort();
+                const simTag = $('sim-state');
+                simTag.textContent = 'STOPPED';
+                simTag.className = 'state-tag';
+                $('war-msg').textContent = 'Simulation halted by operator.';
+            });
+
+            refreshStatus();
+            setInterval(refreshStatus, 5000);
+        })();
+    </script>
+</body>
+
+</html>

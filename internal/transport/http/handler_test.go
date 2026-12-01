@@ -103,6 +103,92 @@ func TestHealthHandler_DBDown(t *testing.T) {
 	}
 }
 
+func TestHealthHandler_WithRedis(t *testing.T) {
+	routerUp := httptransport.NewRouterWithRedis(
+		discardLogger(),
+		stubPinger{err: nil},
+		stubPinger{err: nil},
+		nil,
+		nil,
+		nil,
+		nil,
+	)
+	recUp := httptest.NewRecorder()
+	routerUp.ServeHTTP(recUp, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if recUp.Code != http.StatusOK {
+		t.Fatalf("expected 200 when postgres and redis are up, got %d", recUp.Code)
+	}
+	var bodyUp map[string]string
+	if err := json.Unmarshal(recUp.Body.Bytes(), &bodyUp); err != nil {
+		t.Fatalf("unmarshal health body: %v", err)
+	}
+	if bodyUp["status"] != "ok" || bodyUp["postgres"] != "up" || bodyUp["redis"] != "up" {
+		t.Fatalf("unexpected health body: %+v", bodyUp)
+	}
+
+	routerDown := httptransport.NewRouterWithRedis(
+		discardLogger(),
+		stubPinger{err: nil},
+		stubPinger{err: errors.New("redis unreachable")},
+		nil,
+		nil,
+		nil,
+		nil,
+	)
+	recDown := httptest.NewRecorder()
+	routerDown.ServeHTTP(recDown, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if recDown.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when redis is down, got %d", recDown.Code)
+	}
+	var bodyDown map[string]string
+	if err := json.Unmarshal(recDown.Body.Bytes(), &bodyDown); err != nil {
+		t.Fatalf("unmarshal health body: %v", err)
+	}
+	if bodyDown["status"] != "degraded" || bodyDown["postgres"] != "up" || bodyDown["redis"] != "down" {
+		t.Fatalf("unexpected health body: %+v", bodyDown)
+	}
+}
+
+func TestSimulatorAndInfoHandlers(t *testing.T) {
+	routerPG := httptransport.NewRouter(discardLogger(), stubPinger{}, nil, nil, nil, nil)
+
+	simRec := httptest.NewRecorder()
+	routerPG.ServeHTTP(simRec, httptest.NewRequest(http.MethodGet, "/simulator", nil))
+	if simRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on GET /simulator, got %d", simRec.Code)
+	}
+	if ct := simRec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+		t.Fatalf("expected Content-Type text/html; charset=utf-8, got %q", ct)
+	}
+	if !bytes.Contains(simRec.Body.Bytes(), []byte("FlashGate Control Panel")) {
+		t.Fatal("expected simulator HTML content in response body")
+	}
+
+	infoRecPG := httptest.NewRecorder()
+	routerPG.ServeHTTP(infoRecPG, httptest.NewRequest(http.MethodGet, "/v1/info", nil))
+	if infoRecPG.Code != http.StatusOK {
+		t.Fatalf("expected 200 on GET /v1/info, got %d", infoRecPG.Code)
+	}
+	var infoPG map[string]string
+	if err := json.Unmarshal(infoRecPG.Body.Bytes(), &infoPG); err != nil {
+		t.Fatalf("unmarshal /v1/info body: %v", err)
+	}
+	if infoPG["storage_mode"] != "postgres" {
+		t.Fatalf("expected storage_mode postgres, got %q", infoPG["storage_mode"])
+	}
+
+	routerRedis := httptransport.NewRouterWithRedis(discardLogger(), stubPinger{}, stubPinger{}, nil, nil, nil, nil)
+	infoRecRedis := httptest.NewRecorder()
+	routerRedis.ServeHTTP(infoRecRedis, httptest.NewRequest(http.MethodGet, "/v1/info", nil))
+	var infoRedis map[string]string
+	if err := json.Unmarshal(infoRecRedis.Body.Bytes(), &infoRedis); err != nil {
+		t.Fatalf("unmarshal /v1/info redis body: %v", err)
+	}
+	if infoRedis["storage_mode"] != "redis" {
+		t.Fatalf("expected storage_mode redis, got %q", infoRedis["storage_mode"])
+	}
+}
+
 func TestObservabilityMiddleware_RecordsREDMetricsWithRoutePattern(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	metrics, err := observability.NewMetrics(reg)

@@ -16,13 +16,24 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/config"
+	"github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/domain"
 	"github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/observability"
 	"github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/repository/postgres"
+	redisrepo "github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/repository/redis"
 	"github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/service"
 	httptransport "github.com/crashloop-backoff/FlashGate-High-Concurrency-Flash-Sale-Inventory-Engine/internal/transport/http"
 )
+
+type redisPinger struct {
+	client *goredis.Client
+}
+
+func (p redisPinger) Ping(ctx context.Context) error {
+	return p.client.Ping(ctx).Err()
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -35,10 +46,6 @@ func run() error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
-	}
-
-	if cfg.StorageMode != "postgres" {
-		return fmt.Errorf("unsupported STORAGE_MODE %q: only 'postgres' is supported in baseline phase", cfg.StorageMode)
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
@@ -87,13 +94,46 @@ func run() error {
 		EnableOpenMetrics: true,
 	})
 
-	eventRepo := postgres.NewEventRepository(pool)
-	orderRepo := postgres.NewOrderRepository(pool)
+	pgEventRepo := postgres.NewEventRepository(pool)
+	pgOrderRepo := postgres.NewOrderRepository(pool)
+
+	reservationTTL := time.Duration(cfg.ReservationTTLSeconds) * time.Second
+
+	var (
+		eventRepo   domain.EventRepository = pgEventRepo
+		orderRepo   domain.OrderRepository = pgOrderRepo
+		hcRedisPing httptransport.Pinger
+	)
+
+	switch cfg.StorageMode {
+	case "postgres":
+	case "redis":
+		redisClient := goredis.NewClient(&goredis.Options{
+			Addr:     cfg.Redis.Addr,
+			Password: cfg.Redis.Password,
+			DB:       cfg.Redis.DB,
+		})
+		defer func() {
+			_ = redisClient.Close()
+		}()
+
+		redisPingCtx, redisPingCancel := context.WithTimeout(ctx, 5*time.Second)
+		if redisErr := redisClient.Ping(redisPingCtx).Err(); redisErr != nil {
+			logger.Warn("initial redis ping failed; /health will report degraded until Redis recovers", slog.String("error", redisErr.Error()))
+		}
+		redisPingCancel()
+
+		hcRedisPing = redisPinger{client: redisClient}
+		eventRepo = redisrepo.NewEventRepository(redisClient, pgEventRepo, metrics, logger)
+		orderRepo = redisrepo.NewOrderRepository(redisClient, pgOrderRepo, pgEventRepo, reservationTTL, metrics, logger)
+	default:
+		return fmt.Errorf("unsupported STORAGE_MODE %q", cfg.StorageMode)
+	}
 
 	eventSvc := service.NewEventService(eventRepo)
 	orderSvc := service.NewOrderService(
 		orderRepo,
-		time.Duration(cfg.ReservationTTLSeconds)*time.Second,
+		reservationTTL,
 		metrics,
 	)
 	sweeper := service.NewSweeper(
@@ -112,7 +152,7 @@ func run() error {
 		sweeper.Run(sweeperCtx)
 	}()
 
-	router := httptransport.NewRouter(logger, pool, metrics, metricsHandler, eventSvc, orderSvc)
+	router := httptransport.NewRouterWithRedis(logger, pool, hcRedisPing, metrics, metricsHandler, eventSvc, orderSvc)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.AppPort,

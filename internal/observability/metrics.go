@@ -1,6 +1,8 @@
 package observability
 
 import (
+	"time"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -8,13 +10,19 @@ import (
 // DurationBuckets defines the histogram buckets for HTTP request latency in seconds.
 var DurationBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5}
 
-// Metrics holds all HTTP RED and domain Prometheus metrics for FlashGate.
+// RedisLuaDurationBuckets defines sub-millisecond to millisecond histogram buckets for Redis Lua scripts.
+var RedisLuaDurationBuckets = []float64{0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25}
+
+// Metrics holds all HTTP RED, domain, and Redis Prometheus metrics for FlashGate.
 type Metrics struct {
 	HTTPRequestsTotal   *prometheus.CounterVec
 	HTTPRequestDuration *prometheus.HistogramVec
 	HTTPInflight        prometheus.Gauge
 	ReservationsTotal   *prometheus.CounterVec
 	SweeperExpiredTotal prometheus.Counter
+	RedisOpsTotal       *prometheus.CounterVec
+	RedisLuaDuration    *prometheus.HistogramVec
+	RedisErrorsTotal    *prometheus.CounterVec
 }
 
 // NewMetrics creates and registers HTTP RED and domain metrics on the provided Prometheus registerer.
@@ -54,6 +62,28 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 				Help: "Total number of RESERVED orders expired and restored by the background sweeper.",
 			},
 		),
+		RedisOpsTotal: prometheus.NewCounterVec(
+			prometheus.CounterOpts{
+				Name: "flashgate_redis_ops_total",
+				Help: "Total number of Redis operations by operation and result.",
+			},
+			[]string{"op", "result"},
+		),
+		RedisLuaDuration: prometheus.NewHistogramVec(
+			prometheus.HistogramOpts{
+				Name:    "flashgate_redis_lua_duration_seconds",
+				Help:    "Redis Lua script execution duration in seconds.",
+				Buckets: RedisLuaDurationBuckets,
+			},
+			[]string{"script"},
+		),
+		RedisErrorsTotal: prometheus.NewCounterVec(
+			prometheus.CounterOpts{
+				Name: "flashgate_redis_errors_total",
+				Help: "Total number of Redis errors by operation.",
+			},
+			[]string{"op"},
+		),
 	}
 
 	for _, c := range []prometheus.Collector{
@@ -62,6 +92,9 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 		m.HTTPInflight,
 		m.ReservationsTotal,
 		m.SweeperExpiredTotal,
+		m.RedisOpsTotal,
+		m.RedisLuaDuration,
+		m.RedisErrorsTotal,
 	} {
 		if err := reg.Register(c); err != nil {
 			return nil, err
@@ -82,6 +115,27 @@ func (m *Metrics) RecordReservation(result string) {
 func (m *Metrics) AddSweeperExpired(count int64) {
 	if m != nil && m.SweeperExpiredTotal != nil && count > 0 {
 		m.SweeperExpiredTotal.Add(float64(count))
+	}
+}
+
+// RecordRedisOp increments flashgate_redis_ops_total for the given operation and result.
+func (m *Metrics) RecordRedisOp(op, result string) {
+	if m != nil && m.RedisOpsTotal != nil {
+		m.RedisOpsTotal.WithLabelValues(op, result).Inc()
+	}
+}
+
+// ObserveRedisLua records execution duration for a Redis Lua script.
+func (m *Metrics) ObserveRedisLua(script string, d time.Duration) {
+	if m != nil && m.RedisLuaDuration != nil {
+		m.RedisLuaDuration.WithLabelValues(script).Observe(d.Seconds())
+	}
+}
+
+// RecordRedisError increments flashgate_redis_errors_total for the given operation.
+func (m *Metrics) RecordRedisError(op string) {
+	if m != nil && m.RedisErrorsTotal != nil {
+		m.RedisErrorsTotal.WithLabelValues(op).Inc()
 	}
 }
 

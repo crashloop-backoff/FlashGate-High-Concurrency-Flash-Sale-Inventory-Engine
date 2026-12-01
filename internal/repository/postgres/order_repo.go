@@ -127,6 +127,7 @@ func (r *OrderRepository) ReserveOrder(ctx context.Context, params domain.Reserv
 		string(order.Status),
 		order.IdempotencyKey,
 		order.ExpiresAt,
+
 	).Scan(&order.CreatedAt, &order.UpdatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -305,13 +306,20 @@ func (r *OrderRepository) CancelOrder(ctx context.Context, orderID string) (doma
 // ExpireReservations atomically marks up to batchSize expired RESERVED orders as EXPIRED
 // using FOR UPDATE SKIP LOCKED and restores their aggregated quantities to events.available_stock.
 func (r *OrderRepository) ExpireReservations(ctx context.Context, batchSize int) (int64, error) {
+	count, _, err := r.ExpireReservationsWithDetails(ctx, batchSize)
+	return count, err
+}
+
+// ExpireReservationsWithDetails expires up to batchSize reservations and returns
+// the expired count along with restored quantities keyed by event ID.
+func (r *OrderRepository) ExpireReservationsWithDetails(ctx context.Context, batchSize int) (int64, map[string]int, error) {
 	if batchSize <= 0 {
 		batchSize = 100
 	}
 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer func() {
 		_ = tx.Rollback(ctx)
@@ -327,7 +335,7 @@ func (r *OrderRepository) ExpireReservations(ctx context.Context, batchSize int)
 	`
 	rows, err := tx.Query(ctx, selectExpiredQuery, string(domain.OrderStatusReserved), batchSize)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 
 	var orderIDs []string
@@ -337,19 +345,19 @@ func (r *OrderRepository) ExpireReservations(ctx context.Context, batchSize int)
 		var qty int
 		if scanErr := rows.Scan(&orderID, &eventID, &qty); scanErr != nil {
 			rows.Close()
-			return 0, scanErr
+			return 0, nil, scanErr
 		}
 		orderIDs = append(orderIDs, orderID)
 		stockByEvent[eventID] += qty
 	}
 	if rowsErr := rows.Err(); rowsErr != nil {
 		rows.Close()
-		return 0, rowsErr
+		return 0, nil, rowsErr
 	}
 	rows.Close()
 
 	if len(orderIDs) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	const expireOrdersQuery = `
@@ -366,10 +374,10 @@ func (r *OrderRepository) ExpireReservations(ctx context.Context, batchSize int)
 		string(domain.OrderStatusReserved),
 	)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	if tag.RowsAffected() != int64(len(orderIDs)) {
-		return 0, fmt.Errorf("expected %d expired orders updated, got %d", len(orderIDs), tag.RowsAffected())
+		return 0, nil, fmt.Errorf("expected %d expired orders updated, got %d", len(orderIDs), tag.RowsAffected())
 	}
 
 	// Sort event IDs for deterministic row-lock acquisition order across concurrent sweepers.
@@ -386,12 +394,12 @@ func (r *OrderRepository) ExpireReservations(ctx context.Context, batchSize int)
 	`
 	for _, eventID := range eventIDs {
 		if _, err := tx.Exec(ctx, restoreStockQuery, stockByEvent[eventID], eventID); err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return tag.RowsAffected(), nil
+	return tag.RowsAffected(), stockByEvent, nil
 }

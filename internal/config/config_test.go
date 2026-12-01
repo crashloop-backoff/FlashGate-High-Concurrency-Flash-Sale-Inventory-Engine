@@ -68,3 +68,38 @@ func TestLoad_InvalidPortAndPool(t *testing.T) {
 		t.Fatal("expected validation error for invalid port and DB_MIN_CONNS > DB_MAX_CONNS")
 	}
 }
+
+func TestLoad_RedisModeDefaultsAndValidation(t *testing.T) {
+	t.Setenv("STORAGE_MODE", "redis")
+	t.Setenv("DB_HOST", "localhost")
+	t.Setenv("DB_USER", "flashgate")
+	t.Setenv("DB_PASSWORD", "secret")
+	t.Setenv("DB_NAME", "flashgate")
+	t.Setenv("REDIS_ADDR", "")
+	t.Setenv("REDIS_PASSWORD", "")
+	t.Setenv("REDIS_DB", "")
+
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if cfg.Redis.Addr != "redis:6379" || cfg.Redis.DB != 0 || cfg.Redis.Password != "" {
+		t.Fatalf("unexpected default redis config: %+v", cfg.Redis)
+	}
+
+	t.Setenv("REDIS_ADDR", "localhost:6380")
+	t.Setenv("REDIS_PASSWORD", "rpass")
+	t.Setenv("REDIS_DB", "2")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("expected no error with custom redis config, got %v", err)
+	}
+	if cfg.Redis.Addr != "localhost:6380" || cfg.Redis.Password != "rpass" || cfg.Redis.DB != 2 {
+		t.Fatalf("unexpected custom redis config: %+v", cfg.Redis)
+	}
+
+	t.Setenv("REDIS_DB", "-1")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected error for negative REDIS_DB")
+	}
+}

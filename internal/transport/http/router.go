@@ -16,8 +16,29 @@ func NewRouter(
 	eventSvc EventService,
 	orderSvc OrderService,
 ) http.Handler {
+	return NewRouterWithRedis(logger, pinger, nil, metrics, metricsHandler, eventSvc, orderSvc)
+}
+
+// NewRouterWithRedis wires HTTP endpoints with optional Redis health check pinger.
+func NewRouterWithRedis(
+	logger *slog.Logger,
+	pinger Pinger,
+	redisPinger Pinger,
+	metrics *observability.Metrics,
+	metricsHandler http.Handler,
+	eventSvc EventService,
+	orderSvc OrderService,
+) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /health", NewHealthHandler(pinger, logger))
+	mux.Handle("GET /health", NewHealthHandlerWithRedis(pinger, redisPinger, logger))
+	mux.HandleFunc("GET /simulator", SimulatorHandler)
+
+	storageMode := "postgres"
+	if redisPinger != nil {
+		storageMode = "redis"
+	}
+	mux.HandleFunc("GET /v1/info", InfoHandler(storageMode))
+
 	if metricsHandler != nil {
 		mux.Handle("GET /metrics", metricsHandler)
 	}

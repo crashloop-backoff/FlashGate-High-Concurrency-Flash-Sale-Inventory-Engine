@@ -20,6 +20,14 @@ type Config struct {
 	ReservationTTLSeconds  int
 	SweeperIntervalSeconds int
 	DB                     DBConfig
+	Redis                  RedisConfig
+}
+
+// RedisConfig holds Redis connection configuration used when STORAGE_MODE=redis.
+type RedisConfig struct {
+	Addr     string
+	Password string
+	DB       int
 }
 
 // DBConfig holds PostgreSQL connection pool configuration.
@@ -102,6 +110,21 @@ func Load() (Config, error) {
 		errs = append(errs, fmt.Errorf("DB_MIN_CONNS (%d) cannot exceed DB_MAX_CONNS (%d)", minConns, maxConns))
 	}
 
+	var redisCfg RedisConfig
+	if storageMode == "redis" {
+		redisAddr := getEnvOrDefault("REDIS_ADDR", "redis:6379")
+		redisPassword := strings.TrimSpace(os.Getenv("REDIS_PASSWORD"))
+		redisDB, dbErr := getEnvInt("REDIS_DB", 0)
+		if dbErr != nil || redisDB < 0 {
+			errs = append(errs, fmt.Errorf("REDIS_DB must be a non-negative integer"))
+		}
+		redisCfg = RedisConfig{
+			Addr:     redisAddr,
+			Password: redisPassword,
+			DB:       redisDB,
+		}
+	}
+
 	if len(errs) > 0 {
 		return Config{}, errors.Join(errs...)
 	}
@@ -123,6 +146,7 @@ func Load() (Config, error) {
 			MaxConns: int32(maxConns),
 			MinConns: int32(minConns),
 		},
+		Redis: redisCfg,
 	}, nil
 }
 
